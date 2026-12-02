@@ -2,17 +2,26 @@
 
 from __future__ import annotations
 
+import os
+import sys
+
+# A windowed (console=False) PyInstaller exe has sys.stdout/sys.stderr set to None.
+# Libraries like tqdm (used by huggingface_hub for download progress bars) then crash
+# with "'NoneType' object has no attribute 'write'", so the model never downloads.
+HAS_CONSOLE = sys.stdout is not None
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
 # Use Windows certificate store for SSL (fixes corporate proxy issues)
 import truststore
 truststore.inject_into_ssl()
 
 # Disable HF xet protocol (can be unreliable); use standard HTTP downloads
-import os
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 
 import logging
-import os
-import sys
 import threading
 import time
 
@@ -39,7 +48,7 @@ os.makedirs(LOG_DIR, exist_ok=True)
 LOG_FILE = os.path.join(LOG_DIR, "dictation.log")
 
 log_handlers = [logging.FileHandler(LOG_FILE, encoding="utf-8")]
-if sys.stdout is not None:
+if HAS_CONSOLE:
     log_handlers.append(logging.StreamHandler(sys.stdout))
 
 logging.basicConfig(
